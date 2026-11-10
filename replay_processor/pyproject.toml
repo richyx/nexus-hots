@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nexus-replay-processor"
+version = "0.1.0"
+description = "Sandboxed Heroes of the Storm replay metadata extraction for Nexus"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "heroprotocol @ git+https://github.com/Blizzard/heroprotocol.git@9af3ea7150f1a8acb53464c92519a9bbcc7a3594",
+  "mpyq==0.2.5",
+]
+
+[project.scripts]
+nexus-replay-worker = "nexus_replay.worker:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nexus_replay"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
