@@ -107,7 +107,7 @@ python -m pip install -e .
 nexus-replay-worker --pretty /private/path/example.StormReplay
 ```
 
-The pinned decoder supports exact protocols through build [`96477`](https://github.com/Blizzard/heroprotocol/releases/tag/v2.55.15.96477). The October 2026 live build is [`98348`](https://www.hotsgg.com/patches/build-2-57-0-98348), so newer replays fail closed until fixture-tested support is added. Nexus never silently falls back to a mismatched protocol.
+The pinned decoder supports exact protocols through build [`96477`](https://github.com/Blizzard/heroprotocol/releases/tag/v2.55.15.96477). As of November 24, 2026, Blizzard reports live build [`98746`](https://us.version.battle.net/v2/products/hero/versions), so newer replays fail closed until fixture-tested support is added. Nexus never silently falls back to a mismatched protocol. The production roadmap uses the maintained [HeroesToolChest parser](https://github.com/HeroesToolChest/Heroes.StormReplayParser) behind the same normalized worker boundary for newer-build coverage.
 
 Queue consumption and private-object download are intentionally left outside the Vercel app. See [Replay Processing](docs/replay-processing.md).
 

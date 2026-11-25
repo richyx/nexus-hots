@@ -51,6 +51,8 @@ Turn private replays into reproducible, reviewable event data and carefully boun
 ### Replay worker boundary
 
 - Introduce a durable queue around the existing isolated processor and callback.
+- Keep the normalized Python worker contract while adding the maintained HeroesToolChest .NET parser as an isolated adapter for newer builds; retain pinned `heroprotocol` as an exact-build reference decoder and differential canary.
+- Require a consented regression replay and explicit compatibility decision for every newly observed build. Never treat nearest-protocol fallback as exact support.
 - Give the worker least-privilege access to one requested object at a time.
 - Rotate the existing callback bearer secret or replace it with workload identity; do not reuse the service-role key in an exposed worker.
 - Recompute SHA-256, stored byte size, and magic bytes before parsing.

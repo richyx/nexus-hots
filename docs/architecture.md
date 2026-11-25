@@ -90,7 +90,7 @@ The parent worker:
 
 The child validates the replay again, uses pinned `mpyq==0.2.5` and Blizzard `heroprotocol` commit `9af3ea7150f1a8acb53464c92519a9bbcc7a3594` to decode the replay header and `replay.details`, and returns factual metadata: file hash/size, parser and replay versions, match date/map, raw elapsed game loops, and player records. It does not treat header loops as reliable match duration and explicitly does not classify behavior or intent. The parent caps total stdout at 2 MiB after capture, and the callback accepts at most 20 player records and 20 limitation strings.
 
-The pin's latest protocol is build [`96477`](https://github.com/Blizzard/heroprotocol/releases/tag/v2.55.15.96477) from February 2026, while the October 2026 live build is [`98348`](https://www.hotsgg.com/patches/build-2-57-0-98348). The worker requires an exact decoder and returns `unsupported_build` for newer builds; it has no automatic latest-protocol fallback.
+The pin's latest protocol is build [`96477`](https://github.com/Blizzard/heroprotocol/releases/tag/v2.55.15.96477) from February 2026, while Blizzard reports live build [`98746`](https://us.version.battle.net/v2/products/hero/versions) as of November 24, 2026. The worker requires an exact decoder and returns `unsupported_build` for newer builds; it has no automatic latest-protocol fallback. The normalized worker/callback contract is intentionally parser-neutral so Phase 2 can add the maintained [HeroesToolChest parser](https://github.com/HeroesToolChest/Heroes.StormReplayParser) as an isolated sidecar without changing application-facing metadata.
 
 `POST /api/replays/callback` is the implemented return boundary:
 

@@ -6,14 +6,15 @@ Nexus treats replay parsing as an asynchronous metadata-extraction job, not as p
 
 The MVP uses [Blizzard/heroprotocol](https://github.com/Blizzard/heroprotocol), Blizzard's MIT-licensed Python reference decoder. It can decode replay headers, details, initialization data, game events, message events, tracker events, and attribute events. The worker pins release [`v2.55.15.96477`](https://github.com/Blizzard/heroprotocol/releases/tag/v2.55.15.96477), commit `9af3ea7150f1a8acb53464c92519a9bbcc7a3594`, published February 20, 2026. It also pins the old MPQ dependency to `mpyq==0.2.5`.
 
-This pin does **not** cover the current October 2026 live build [`98348`](https://www.hotsgg.com/patches/build-2-57-0-98348); upstream protocol coverage stops at build `96477`. Nexus therefore calls `versions.build(base_build)` and fails closed when that exact protocol is absent. It never falls back automatically to the newest decoder. A newer build can be enabled only after replay-corpus compatibility tests establish the mapping explicitly.
+This pin does **not** cover the current live build. As of November 24, 2026, Blizzard reports [`98746`](https://us.version.battle.net/v2/products/hero/versions), while upstream protocol coverage stops at build `96477`. Nexus therefore calls `versions.build(base_build)` and fails closed when that exact protocol is absent. It never falls back automatically to the newest decoder. A newer build can be enabled only after replay-corpus compatibility tests establish the mapping explicitly.
 
 The pinned upstream loader still imports Python's removed `imp` module. Run it on Python 3.11; Python 3.12 is intentionally excluded until Nexus adopts a reviewed upstream fix or a pinned patched fork.
 
 The project investigated these alternatives:
 
-- [lvyaqiao/hots-replay](https://github.com/lvyaqiao/hots-replay) is a promising Rust port with embedded protocols and differential tests. It was created in August 2026 and is too new to replace the reference implementation in this MVP without a larger validation corpus.
-- [HeroesToolChest/Heroes.StormReplayParser](https://github.com/HeroesToolChest/Heroes.StormReplayParser) is a maintained MIT-licensed .NET parser with higher-level fields. It is a useful differential-test oracle, not an automatic truth source, and would add a second runtime outside the requested Python processing stack.
+- [HeroesToolChest/Heroes.StormReplayParser](https://github.com/HeroesToolChest/Heroes.StormReplayParser) is a maintained MIT-licensed .NET parser with higher-level fields. Version [`2.4.0`](https://github.com/HeroesToolChest/Heroes.StormReplayParser/releases/tag/v2.4.0) shipped in November 2026, and its test corpus includes build `98348`. It is the preferred next production adapter for current coverage, but no reviewed parser had a checked-in `98746` regression fixture at the time of research. It remains a derived-data source, not an automatic truth source.
+- [myrddraall/heroprotocol](https://github.com/myrddraall/heroprotocol) is an active TypeScript port with best-effort nearest-protocol diagnostics. It is useful as an independent canary, but unknown-build fallback must be marked degraded and must never be silently treated as exact decoding.
+- [lvyaqiao/hots-replay](https://github.com/lvyaqiao/hots-replay) is a promising Rust port with embedded protocols and differential tests. It was created in August 2026 and is too new to replace the reference implementation without a larger validation corpus.
 - `heroprotocoljs` is not appropriate for current replays; its documentation describes retail support only through patch 16.0.
 
 Nexus does not implement a replay decoder from scratch. `heroprotocol` is deliberately a low-level decoder, not a behavioral analysis system.
@@ -78,7 +79,7 @@ The database should store the error code and a reviewer-safe message. Stack trac
 ## Known limitations
 
 - A valid MPQ user-data header and embedded archive signature prove only that the container resembles a StormReplay; they do not prove authenticity.
-- Builds newer than `96477` are unsupported by the pinned upstream decoder. The October 2026 live build is [`98348`](https://www.hotsgg.com/patches/build-2-57-0-98348), so current live replays fail closed until fixture-tested support is added.
+- Builds newer than `96477` are unsupported by the pinned upstream decoder. The November 24, 2026 live build is [`98746`](https://us.version.battle.net/v2/products/hero/versions), so current live replays fail closed until fixture-tested support is added.
 - `mpyq` is an old dependency that trusts archive counts, offsets, sectors, and decompressed sizes. The subprocess and container limits are mandatory defenses against resource exhaustion.
 - The worker is deliberately restricted to Python 3.11 because the pinned upstream loader is not Python 3.12 compatible.
 - `m_timeUTC` and other replay fields are replay-supplied metadata, not trusted server timestamps.
