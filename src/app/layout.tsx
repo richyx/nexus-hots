@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
 
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
     "A community-driven Heroes of the Storm evidence repository focused on credible collection, preservation, and review.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   const isDemo =
     process.env.NEXT_PUBLIC_DEMO_MODE !== "false" ||
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
