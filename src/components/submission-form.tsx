@@ -185,20 +185,29 @@ export function SubmissionForm() {
             const validation = await validateEvidenceFile(item.file);
             if (!validation.valid) throw new Error(validation.error);
             const checksum = await sha256(item.file);
-            setFiles((items) =>
-              items.map((candidate) =>
+            setFiles((items) => {
+              const duplicate = items.some(
+                (candidate) => candidate.id !== item.id && candidate.checksum === checksum,
+              );
+              return items.map((candidate) =>
                 candidate.id === item.id
-                  ? {
-                      ...candidate,
-                      status: "ready",
-                      progress: 0,
-                      kind: validation.kind,
-                      detectedMime: validation.detectedMime,
-                      checksum,
-                    }
+                  ? duplicate
+                    ? {
+                        ...candidate,
+                        status: "error",
+                        error: "This exact file is already selected.",
+                      }
+                    : {
+                        ...candidate,
+                        status: "ready",
+                        progress: 0,
+                        kind: validation.kind,
+                        detectedMime: validation.detectedMime,
+                        checksum,
+                      }
                   : candidate,
-              ),
-            );
+              );
+            });
           } catch (error) {
             setFiles((items) =>
               items.map((candidate) =>
@@ -306,6 +315,18 @@ export function SubmissionForm() {
 
       for (const file of files) {
         if (!file.kind || !file.detectedMime || !file.checksum) continue;
+
+        if (file.status === "uploaded" && file.storagePath) {
+          attachments.push({
+            storagePath: file.storagePath,
+            originalFilename: file.file.name,
+            detectedMime: file.detectedMime,
+            fileSize: file.file.size,
+            checksum: file.checksum,
+            kind: file.kind,
+          });
+          continue;
+        }
 
         if (demoMode) {
           updateFile(file.id, { status: "uploading", progress: 15 });
@@ -446,7 +467,7 @@ export function SubmissionForm() {
       <FormSection
         number="02"
         title="Match context"
-        description="A reliable match ID or replay checksum helps prevent duplicate incidents."
+        description="A reliable match ID is the current match-deduplication key. Replay checksums prevent duplicate file storage."
       >
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <div>

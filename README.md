@@ -21,7 +21,7 @@ The MVP runs locally in demo mode without external services. The replay-first In
 - SHA-256 checksums, duplicate-file detection, and upload progress
 - Private Supabase Storage using short-lived signed upload URLs
 - Evidence search by player, region, topic, date, type, and review status
-- Match-level deduplication and observed-player timelines
+- External match-ID deduplication and observed-player timelines
 - Reviewer authentication and Row Level Security
 - Audit events, rate limiting, and synthetic demo records
 - Isolated Python replay metadata worker with bounded output and failure states

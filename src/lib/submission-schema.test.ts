@@ -51,5 +51,20 @@ describe("submission schema", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("rejects malformed or impossible match dates before the database cast", () => {
+    expect(
+      submissionSchema.safeParse({ ...validSubmission, matchDate: "tomorrow-ish" }).success,
+    ).toBe(false);
+    expect(
+      submissionSchema.safeParse({ ...validSubmission, matchDate: "2026-02-30" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects malformed approximate times", () => {
+    expect(
+      submissionSchema.safeParse({ ...validSubmission, approximateTime: "29:99" }).success,
+    ).toBe(false);
+  });
 });
 

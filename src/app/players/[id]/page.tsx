@@ -77,6 +77,7 @@ export default async function PlayerDetailPage({
                 month: "short",
                 day: "numeric",
                 year: "numeric",
+                timeZone: "UTC",
               }).format(new Date(player.createdAt))}
             </p>
           </div>
@@ -170,6 +171,7 @@ export default async function PlayerDetailPage({
                             month: "long",
                             day: "numeric",
                             year: "numeric",
+                            timeZone: "UTC",
                           }).format(new Date(item.matchDate))}
                           {match ? ` · ${match.map} · ${match.gameMode}` : ""}
                         </p>

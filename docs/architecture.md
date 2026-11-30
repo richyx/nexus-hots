@@ -36,7 +36,7 @@ Browser checks improve feedback and reduce accidental invalid uploads. They do n
 Server Components read repository data with the authenticated user's Supabase session. Node.js route handlers perform privileged public intake:
 
 - `/api/uploads/authorize` validates metadata, applies a rate limit, classifies submitted header bytes, checks finalized evidence for a duplicate checksum, creates an upload session, and issues a signed upload URL.
-- `/api/submissions` validates the complete payload, applies a rate limit, verifies active upload-session metadata and Storage object existence, and invokes the finalization RPC.
+- `/api/submissions` validates the complete payload, applies a rate limit, verifies active upload-session metadata plus stored-object existence/byte length, and invokes the finalization RPC.
 - `/api/replays/callback` authenticates a worker result with a bearer secret, validates its bounded schema, compares a successful worker checksum with the evidence checksum, updates parser/match metadata, and writes an audit event.
 - `/api/inspect` is a local vertical prototype. It validates one replay, writes it to a mode-`0600` temporary directory, launches a configured HeroesDecode binary with fixed arguments and a timeout, normalizes bounded JSON into factual player/signal cards, and deletes the directory.
 - `/auth/callback` exchanges a Supabase Auth code for a cookie-backed session and restricts the `next` redirect to a local absolute path.
@@ -71,11 +71,11 @@ Public contributors do not receive bucket-wide credentials. They receive a signe
 
 Supabase Auth establishes identity. A matching `reviewer_profiles` row establishes application authorization. These are different checks:
 
-- The route proxy checks only that an Auth user exists.
+- The route proxy requires both an Auth user and a matching reviewer profile.
 - RLS calls `is_reviewer()` and permits `reviewer` or `admin`.
-- A signed-in user without a reviewer profile can reach a protected page but receives no reviewer rows under RLS.
+- A signed-in user without a reviewer profile is redirected to an explicit forbidden state.
 
-The current UI does not provide a dedicated forbidden page, reviewer administration, case assignment, or role-specific admin behavior.
+The current UI does not provide reviewer administration, case assignment, or role-specific admin behavior.
 
 ### Asynchronous replay worker
 
@@ -99,7 +99,7 @@ The pin's latest protocol is build [`96477`](https://github.com/Blizzard/heropro
 - It requires `Authorization: Bearer <REPLAY_PROCESSOR_WEBHOOK_SECRET>` and compares equal-length secrets with `timingSafeEqual`.
 - It accepts a bounded `complete` or `failed` payload for one evidence UUID.
 - It requires the target evidence row to be a replay.
-- On completion, it requires the worker SHA-256 to equal `evidence_files.checksum`, marks the evidence valid/complete, and writes the full worker result to the linked match's `replay_metadata`.
+- On completion, it requires the worker SHA-256 to equal `evidence_files.checksum`, marks the evidence valid/complete, and stores the worker result under `replay_metadata.worker` without replacing contributor-reported context.
 - On failure, it records `unsupported` for `unsupported_build` and `failed` for other error codes.
 - It appends a `replay.complete` or `replay.failed` audit event.
 
@@ -145,7 +145,7 @@ Controls currently present:
 
 Residual risks:
 
-- `x-forwarded-for` is trusted as supplied by the hosting path; correct proxy/header configuration is required.
+- Vercel uses its platform forwarding header. Other deployments must explicitly set `TRUST_PROXY_IP_HEADERS=true` only behind a proxy that overwrites forwarding headers; intake otherwise fails closed.
 - No CAPTCHA or managed bot challenge is implemented; abuse controls are rate limiting and a submission honeypot.
 - Narrative content is not moderated or redacted automatically.
 - The service-role routes are intentionally public and rely on validation, rate limiting, and database constraints.
@@ -228,7 +228,7 @@ The browser sends the structured record and attachment manifests to `/api/submis
 4. Parses the submission schema.
 5. Loads unfinalized, unexpired upload sessions for every submitted path.
 6. Compares checksum, size, evidence kind, and detected MIME with each session.
-7. Confirms that each object path exists in the configured bucket.
+7. Confirms that each object path exists and its stored byte length matches the authorization.
 8. Calls `finalize_evidence_submission`.
 
 The finalization RPC creates or reuses identifier/match records, creates the submission and relationships, records evidence metadata, marks upload sessions finalized, and writes an audit event.
@@ -240,7 +240,6 @@ The intake and finalization flow does **not**:
 - Download the stored object after upload.
 - Recompute SHA-256 before finalization.
 - Re-read the stored object's magic bytes.
-- Compare actual stored byte length with the authorized `file_size`; only the session manifest and object existence are checked.
 - Scan for malware or malformed archives.
 - Lock objects against service-role mutation or establish retention/versioning.
 
@@ -255,7 +254,7 @@ NEXUS intentionally keeps deduplication units separate.
 ### Evidence-file unit
 
 - `evidence_files.checksum` has a global partial unique index when non-null.
-- `upload_sessions.checksum` is globally unique.
+- `upload_sessions.checksum` is unique only while a session is unfinalized. Same-source retries replace abandoned sessions; expired sessions are cleaned up on retry.
 - The authorization route also queries finalized evidence by checksum for an earlier, clearer duplicate response.
 - Exact-file deduplication currently depends on the browser-computed SHA-256 claim.
 
@@ -265,10 +264,9 @@ An identical file cannot currently be attached to a second submission. That prev
 
 - A non-empty external match ID is unique within a region.
 - If an external match ID is supplied, finalization reuses that match.
-- Otherwise, finalization looks for an existing match linked to a replay checksum in the submitted attachments.
-- If neither lookup succeeds, it creates a new match.
+- Otherwise, the current intake creates a new match.
 
-Date, map, mode, player name, or screenshot similarity do not merge matches. A match without a reliable external ID or already-known replay checksum can therefore be duplicated.
+The initial RPC contains a replay-checksum lookup, but the evidence-file checksum constraint prevents the public intake flow from reaching it. Date, map, mode, player name, replay checksum, and screenshot similarity therefore do not currently merge matches without a reliable external ID.
 
 ### Observed-identifier unit
 
@@ -283,7 +281,7 @@ Identifiers are normalized with `lower(trim(value))` during finalization and are
 
 ## Rate limiting
 
-`consumeRateLimit` prefers Vercel's platform forwarding header when running on Vercel, then the first `x-forwarded-for` value, `x-real-ip`, and finally `"unknown"`. Non-Vercel deployments must use a trusted proxy that overwrites forwarding headers. The value is hashed with `RATE_LIMIT_SALT`; raw IPs are not stored by this code.
+`consumeRateLimit` uses Vercel's platform forwarding header when running on Vercel. A non-Vercel deployment reads `x-forwarded-for`/`x-real-ip` only when `TRUST_PROXY_IP_HEADERS=true`; without a trusted source address, intake returns `503` instead of collapsing all users into one bucket or trusting attacker-supplied headers. The value is hashed with `RATE_LIMIT_SALT`; raw IPs are not stored by this code.
 
 With Supabase configured, `consume_public_rate_limit` implements a fixed window:
 
@@ -314,7 +312,7 @@ Demo submissions are written to `localStorage` but are not merged into the bundl
 
 ## Authentication and authorization
 
-The login form calls `signInWithOtp` and redirects back through `/auth/callback`. The callback accepts only a path beginning with a single `/`, preventing an external open redirect through `next`.
+The login form calls `signInWithOtp` with `shouldCreateUser = false` and preserves a validated local `next` path through `/auth/callback`. The callback accepts only a path beginning with a single `/`, preventing an external open redirect.
 
 Outside demo mode, the proxy protects:
 

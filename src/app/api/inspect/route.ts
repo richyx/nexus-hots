@@ -160,6 +160,12 @@ export async function POST(request: Request) {
       );
     }
     const rateLimit = await consumeRateLimit(request, "inspection", 4, 60 * 60);
+    if (rateLimit.unavailable) {
+      return Response.json(
+        { error: "Inspection protection is not configured.", code: "rate_limit_unavailable" },
+        { status: 503 },
+      );
+    }
     if (!rateLimit.allowed) {
       return Response.json(
         { error: "Inspection limit reached. Try again later.", code: "rate_limited" },

@@ -23,6 +23,11 @@ export const metadata: Metadata = {
   },
   description:
     "A replay-first Heroes of the Storm inspector and evidence repository focused on credible, human-reviewed signals.",
+  robots: {
+    index: false,
+    follow: false,
+    noarchive: true,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

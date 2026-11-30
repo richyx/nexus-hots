@@ -3,15 +3,16 @@ import { createHash } from "node:crypto";
 import { createAdminClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export function getRequestIp(request: Request) {
-  const vercelForwarded = process.env.VERCEL
-    ? request.headers.get("x-vercel-forwarded-for")
-    : null;
+  if (process.env.VERCEL) {
+    return request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || null;
+  }
+  if (process.env.TRUST_PROXY_IP_HEADERS !== "true") return null;
+
   const forwarded = request.headers.get("x-forwarded-for");
   return (
-    vercelForwarded?.split(",")[0]?.trim() ||
     forwarded?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
-    "unknown"
+    null
   );
 }
 
@@ -26,10 +27,14 @@ export async function consumeRateLimit(
   limit: number,
   windowSeconds: number,
 ) {
-  const ipHash = hashIp(getRequestIp(request));
+  const requestIp = getRequestIp(request);
+  if (!requestIp) {
+    return { allowed: false, unavailable: true, ipHash: "" };
+  }
+  const ipHash = hashIp(requestIp);
 
   if (!isSupabaseConfigured()) {
-    return { allowed: false, ipHash };
+    return { allowed: false, unavailable: true, ipHash };
   }
 
   const admin = createAdminClient();
@@ -40,8 +45,8 @@ export async function consumeRateLimit(
   });
   if (error) {
     console.error("Nexus rate-limit RPC failed", error.message);
-    return { allowed: false, ipHash };
+    return { allowed: false, unavailable: true, ipHash };
   }
-  return { allowed: Boolean(data), ipHash };
+  return { allowed: Boolean(data), unavailable: false, ipHash };
 }
 

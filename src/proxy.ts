@@ -35,6 +35,18 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  const { data: reviewer, error: reviewerError } = await supabase
+    .from("reviewer_profiles")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (reviewerError || !reviewer) {
+    const forbiddenUrl = request.nextUrl.clone();
+    forbiddenUrl.pathname = "/forbidden";
+    forbiddenUrl.searchParams.set("next", request.nextUrl.pathname);
+    return NextResponse.redirect(forbiddenUrl);
+  }
+
   return response;
 }
 

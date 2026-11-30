@@ -249,6 +249,7 @@ export function EvidenceExplorer({
                           month: "short",
                           day: "numeric",
                           year: "numeric",
+                          timeZone: "UTC",
                         }).format(new Date(submission.createdAt))}
                       </span>
                       <span>{submission.region}</span>

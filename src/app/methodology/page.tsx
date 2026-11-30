@@ -25,7 +25,7 @@ const principles = [
   {
     icon: Archive,
     title: "Preserve originals",
-    text: "Original files remain private, immutable, and checksum-addressed. Derived metadata never replaces source evidence.",
+    text: "Original files remain private. Client checksums identify submitted bytes, and replay-worker verification can independently confirm a processed copy. Derived metadata never replaces reported context.",
   },
   {
     icon: Scale,

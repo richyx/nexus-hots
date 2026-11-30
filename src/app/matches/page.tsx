@@ -72,6 +72,7 @@ export default async function MatchesPage() {
                             year: "numeric",
                             hour: "numeric",
                             minute: "2-digit",
+                            timeZone: "UTC",
                           }).format(new Date(match.matchDate))}
                         </span>
                         <span className="flex items-center gap-1.5">

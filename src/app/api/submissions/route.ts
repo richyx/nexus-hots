@@ -7,11 +7,23 @@ import { createAdminClient, isSupabaseConfigured } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE !== "false") {
+    return Response.json(
+      { error: "Live evidence persistence is disabled in demo mode." },
+      { status: 503 },
+    );
+  }
   if (!isSupabaseConfigured()) {
     return Response.json({ error: "Supabase persistence is not configured." }, { status: 503 });
   }
 
   const rateLimit = await consumeRateLimit(request, "submission", 8, 60 * 60);
+  if (rateLimit.unavailable) {
+    return Response.json(
+      { error: "Submission protection is not configured for this deployment." },
+      { status: 503 },
+    );
+  }
   if (!rateLimit.allowed) {
     return Response.json(
       { error: "Submission limit reached. Try again later." },
@@ -35,7 +47,7 @@ export async function POST(request: Request) {
       const { data: sessions, error: sessionError } = await admin
         .from("upload_sessions")
         .select(
-          "storage_path, original_filename, detected_mime, evidence_kind, file_size, checksum",
+          "storage_path, original_filename, detected_mime, evidence_kind, file_size, checksum, ip_hash",
         )
         .in("storage_path", paths)
         .eq("finalized", false)
@@ -57,7 +69,9 @@ export async function POST(request: Request) {
           session.checksum !== attachment.checksum ||
           session.file_size !== attachment.fileSize ||
           session.evidence_kind !== attachment.kind ||
-          session.detected_mime !== attachment.detectedMime
+          session.detected_mime !== attachment.detectedMime ||
+          session.original_filename !== attachment.originalFilename ||
+          session.ip_hash !== rateLimit.ipHash
         ) {
           return Response.json(
             { error: "Uploaded file metadata does not match its authorization." },
@@ -66,12 +80,18 @@ export async function POST(request: Request) {
         }
 
         const bucket = process.env.EVIDENCE_BUCKET || "evidence-private";
-        const { error: infoError } = await admin.storage
+        const { data: objectInfo, error: infoError } = await admin.storage
           .from(bucket)
           .info(attachment.storagePath);
         if (infoError) {
           return Response.json(
             { error: `Uploaded object was not found: ${attachment.originalFilename}` },
+            { status: 400 },
+          );
+        }
+        if (objectInfo.size !== attachment.fileSize) {
+          return Response.json(
+            { error: `Uploaded object size does not match: ${attachment.originalFilename}` },
             { status: 400 },
           );
         }

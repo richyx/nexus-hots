@@ -4,6 +4,7 @@ import {
   CalendarDays,
   FileImage,
   Film,
+  LogIn,
   ScanSearch,
   ScrollText,
   ShieldAlert,
@@ -27,11 +28,29 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildDashboardData } from "@/lib/dashboard";
 import { getRepositorySnapshot } from "@/lib/repository";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export default async function Home() {
   const snapshot = await getRepositorySnapshot();
   const dashboard = buildDashboardData(snapshot);
   const isDemo = snapshot.source === "demo";
+  let hasReviewerAccess = true;
+  if (!isDemo) {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      hasReviewerAccess = false;
+    } else {
+      const { data: reviewer } = await supabase
+        .from("reviewer_profiles")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      hasReviewerAccess = Boolean(reviewer);
+    }
+  }
 
   return (
     <div className="nexus-grid min-h-[calc(100vh-4rem)]">
@@ -54,6 +73,22 @@ export default async function Home() {
             </Link>
           }
         />
+
+        {!hasReviewerAccess ? (
+          <div className="flex flex-col gap-4 rounded-xl border border-amber-400/15 bg-amber-400/[0.035] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-amber-200">Private repository access required</p>
+              <p className="mt-1 text-xs leading-5 text-zinc-500">
+                The zero-value cards below do not represent repository totals. Sign in with an
+                approved reviewer profile to query private records.
+              </p>
+            </div>
+            <Link href="/login?next=/" className={buttonVariants({ variant: "outline" })}>
+              <LogIn className="size-4" />
+              Reviewer sign in
+            </Link>
+          </div>
+        ) : null}
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <MetricCard
@@ -203,6 +238,7 @@ export default async function Home() {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
+                      timeZone: "UTC",
                     }).format(new Date(submission.createdAt))}
                   </span>
                 </div>

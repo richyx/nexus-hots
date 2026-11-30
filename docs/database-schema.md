@@ -8,6 +8,8 @@ This document describes the implemented migrations:
 
 `supabase/migrations/20261130234500_inspection_reports.sql`
 
+`supabase/migrations/20261130235500_intake_hardening.sql`
+
 Together they enable `pgcrypto`, create the evidence repository and private replay-inspection records, enable RLS, create a private Storage bucket and reviewer read policy, and define reviewer authorization helpers.
 
 Application-level validation in TypeScript is stricter in some places than the database. For example, the API requires at least one category and narrative length minimums, while the database category constraint only limits allowed values. The database should remain the final integrity boundary for invariants that must hold outside this application.
@@ -198,13 +200,13 @@ Short-lived server-created authorization records used to bind a signed upload to
 | `detected_mime` | `text` | Required | Server-compared detected MIME |
 | `evidence_kind` | `text` | Required | Check: `replay`, `screenshot`, or `video` |
 | `file_size` | `bigint` | Required | Greater than zero and at most 52,428,800 bytes |
-| `checksum` | `text` | Required; unique | 64 lowercase hexadecimal characters |
+| `checksum` | `text` | Required | 64 lowercase hexadecimal characters; unique while unfinalized |
 | `ip_hash` | `text` | Required | Salted source IP hash |
 | `expires_at` | `timestamptz` | Required | Authorization route uses two hours |
 | `finalized` | `boolean` | `false` | Set true by the finalization RPC |
 | `created_at` | `timestamptz` | `now()` | Creation time |
 
-There is no cleanup function or scheduled deletion for expired sessions or abandoned Storage objects.
+Same-source authorization retries delete the prior unfinalized session and best-effort remove its object. There is no scheduled cleanup for expired sessions or abandoned Storage objects that are never retried.
 
 ### `public.audit_events`
 
@@ -257,7 +259,7 @@ PostgreSQL automatically backs primary keys and declared unique constraints with
 - `submission_players(submission_id, observed_player_id)` primary key.
 - `submission_matches(submission_id, match_id)` primary key.
 - `evidence_files(id)` primary key.
-- `upload_sessions(id)` primary key, `storage_path` unique, and `checksum` unique.
+- `upload_sessions(id)` primary key and `storage_path` unique.
 - `audit_events(id)` primary key.
 - `public_rate_limits(key_hash)` primary key.
 
@@ -282,6 +284,7 @@ Explicit indexes created by the migration:
 | `evidence_kind_idx` | `evidence_files(evidence_kind)` |
 | `audit_target_idx` | `audit_events(target_type, target_id, created_at desc)` |
 | `upload_sessions_expiry_idx` | `upload_sessions(expires_at)` where `finalized = false` |
+| `upload_sessions_active_checksum_idx` | Unique `upload_sessions(checksum)` where `finalized = false` |
 
 The migration does not add separate indexes for every foreign key, such as `submissions.submitter_id` or `audit_events.actor_id`.
 
@@ -408,7 +411,7 @@ Behavior:
 2. Reads category values and combines submitted match date/time as UTC.
 3. Upserts the observed identifier by region and lowercase trimmed identifier.
 4. Reuses a match by `(region, external_match_id)` when supplied.
-5. Otherwise reuses a match linked to a submitted replay checksum when found.
+5. Contains a replay-checksum reuse lookup, although current global evidence checksum uniqueness makes that branch unreachable through public intake.
 6. Otherwise creates a new approximate match and queued parser metadata.
 7. Generates an `NX-YYMM-XXXXXXXX` reference from the new submission UUID.
 8. Inserts the submission, primary identifier relationship, match relationship, and match-player relationship.
@@ -440,7 +443,7 @@ For a validated `complete` result whose worker SHA-256 equals `evidence_files.ch
 - `evidence_files.validation_status` to `valid`.
 - `evidence_files.parser_status` to `complete`.
 - `evidence_files.parser_error` to null.
-- The linked `matches.replay_metadata` to the full bounded worker result.
+- The linked `matches.replay_metadata.worker` to the bounded worker result while preserving contributor-reported metadata.
 
 It then inserts a `replay.complete` or `replay.failed` audit event. These writes are separate API calls rather than one database transaction. The callback currently does not populate or reconcile `match_players`, and no uniqueness key prevents duplicate audit events on callback retry.
 
@@ -451,7 +454,7 @@ It then inserts a `replay.complete` or `replay.failed` audit event. These writes
 The intended exact-file key is SHA-256:
 
 - Authorization queries `evidence_files.checksum`.
-- `upload_sessions.checksum` is unique.
+- `upload_sessions.checksum` is unique while a session remains unfinalized.
 - `evidence_files.checksum` has a unique partial index.
 
 The checksum is computed in the browser and is not independently recomputed from the stored object. Deduplication is therefore structurally enforced but depends on a client-asserted digest.
@@ -463,14 +466,13 @@ Global checksum uniqueness means the same exact file cannot be attached to multi
 Priority in the finalization RPC:
 
 1. Same region and non-empty external match ID.
-2. Existing `evidence_files.match_id` for a replay checksum in the new attachment manifest.
-3. New match.
+2. New match.
 
 Consequences:
 
-- Multiple submissions can link to one match.
+- Multiple submissions can link to one match when they supply the same reliable external match ID.
 - Screenshots, videos, date/map similarity, and player overlap do not deduplicate matches.
-- A match with no external ID and a new replay checksum can be duplicated.
+- Replay-checksum matching is not reachable through the current public intake because duplicate evidence checksums are rejected.
 - The external-ID lookup then insert can encounter a concurrent unique conflict; no explicit retry is implemented.
 
 ### Observed identifiers

@@ -125,10 +125,26 @@ export async function POST(request: Request) {
       if (fileError) throw fileError;
 
       if (evidence.match_id) {
+        const { data: currentMatch, error: currentMatchError } = await admin
+          .from("matches")
+          .select("replay_metadata")
+          .eq("id", evidence.match_id)
+          .single();
+        if (currentMatchError) throw currentMatchError;
+        const existingMetadata =
+          currentMatch.replay_metadata &&
+          typeof currentMatch.replay_metadata === "object" &&
+          !Array.isArray(currentMatch.replay_metadata)
+            ? currentMatch.replay_metadata
+            : {};
         const { error: matchError } = await admin
           .from("matches")
           .update({
-            replay_metadata: payload.result,
+            replay_metadata: {
+              ...existingMetadata,
+              parser_status: "complete",
+              worker: payload.result,
+            },
           })
           .eq("id", evidence.match_id);
         if (matchError) throw matchError;

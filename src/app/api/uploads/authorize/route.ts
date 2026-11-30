@@ -24,11 +24,23 @@ const safeFilename = (filename: string) => {
 };
 
 export async function POST(request: Request) {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE !== "false") {
+    return Response.json(
+      { error: "Live evidence uploads are disabled in demo mode." },
+      { status: 503 },
+    );
+  }
   if (!isSupabaseConfigured()) {
     return Response.json({ error: "Supabase storage is not configured." }, { status: 503 });
   }
 
   const rateLimit = await consumeRateLimit(request, "upload", 24, 60 * 60);
+  if (rateLimit.unavailable) {
+    return Response.json(
+      { error: "Upload protection is not configured for this deployment." },
+      { status: 503 },
+    );
+  }
   if (!rateLimit.allowed) {
     return Response.json(
       { error: "Upload limit reached. Try again later." },
@@ -68,6 +80,37 @@ export async function POST(request: Request) {
       );
     }
 
+    const bucket = process.env.EVIDENCE_BUCKET || "evidence-private";
+    const { data: existingSession, error: existingSessionError } = await admin
+      .from("upload_sessions")
+      .select("id, storage_path, ip_hash, expires_at")
+      .eq("checksum", body.checksum)
+      .eq("finalized", false)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (existingSessionError) throw existingSessionError;
+
+    if (existingSession) {
+      const expired = new Date(existingSession.expires_at).getTime() <= Date.now();
+      if (!expired && existingSession.ip_hash !== rateLimit.ipHash) {
+        return Response.json(
+          { error: "This file already has an active upload authorization." },
+          { status: 409 },
+        );
+      }
+
+      // A same-source retry replaces its abandoned object/session. This keeps
+      // interrupted uploads recoverable without allowing cross-source takeover.
+      await admin.storage.from(bucket).remove([existingSession.storage_path]);
+      const { error: cleanupError } = await admin
+        .from("upload_sessions")
+        .delete()
+        .eq("id", existingSession.id)
+        .eq("finalized", false);
+      if (cleanupError) throw cleanupError;
+    }
+
     const storagePath = `incoming/${new Date().toISOString().slice(0, 10)}/${randomUUID()}/${safeFilename(body.filename)}`;
     const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
     const { error: sessionError } = await admin.from("upload_sessions").insert({
@@ -80,9 +123,14 @@ export async function POST(request: Request) {
       ip_hash: rateLimit.ipHash,
       expires_at: expiresAt,
     });
+    if (sessionError?.code === "23505") {
+      return Response.json(
+        { error: "This file already has an active upload authorization." },
+        { status: 409 },
+      );
+    }
     if (sessionError) throw sessionError;
 
-    const bucket = process.env.EVIDENCE_BUCKET || "evidence-private";
     const { data, error } = await admin.storage
       .from(bucket)
       .createSignedUploadUrl(storagePath, { upsert: false });
