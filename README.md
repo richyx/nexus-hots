@@ -46,7 +46,7 @@ The MVP collects the first two. It does not publish findings or infer guilt from
 
 ## Quick start
 
-Requires Node.js 20.19 or newer.
+Requires Node.js 22.22.2 or newer.
 
 ```bash
 git clone https://github.com/richyx/nexus-hots.git

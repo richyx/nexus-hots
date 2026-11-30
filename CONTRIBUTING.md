@@ -7,7 +7,7 @@ NEXUS handles potentially sensitive evidence and allegations. A contribution is 
 1. Read the [Community Conduct](CODE_OF_CONDUCT.md), [Evidence Guidelines](docs/evidence-guidelines.md), [Architecture](docs/architecture.md), and [Database Schema](docs/database-schema.md).
 2. Open an issue or discussion before a large schema, trust-boundary, review-policy, or data-publication change.
 3. Keep the change narrowly scoped. Do not combine unrelated cleanup with security- or migration-sensitive work.
-4. Use Node.js 20.19 or newer and install from the lockfile with `npm install`.
+4. Use Node.js 22.22.2 or newer and install from the lockfile with `npm install`.
 
 Report security issues privately using [SECURITY.md](SECURITY.md), not a public issue.
 
