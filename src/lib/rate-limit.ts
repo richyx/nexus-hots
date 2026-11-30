@@ -22,7 +22,7 @@ function hashIp(ip: string) {
 
 export async function consumeRateLimit(
   request: Request,
-  scope: "upload" | "submission",
+  scope: "upload" | "submission" | "inspection",
   limit: number,
   windowSeconds: number,
 ) {

@@ -19,6 +19,14 @@ The project investigated these alternatives:
 
 Nexus does not implement a replay decoder from scratch. `heroprotocol` is deliberately a low-level decoder, not a behavioral analysis system.
 
+## Local Inspector adapter
+
+The replay-first prototype also supports [HeroesDecode v1.6.0](https://github.com/HeroesToolChest/HeroesDecode/releases/tag/v1.6.0) through `HEROES_DECODE_BIN`. This adapter was verified locally against public replay fixtures at builds `97039` and `97650`; HeroesDecode reported the former as incomplete and parsed the latter successfully, while the pinned Python decoder rejected both as unsupported.
+
+`POST /api/inspect` processes one temporary upload and normalizes roster, score-screen, disconnect, and typed-chat fields. It produces report-local review-priority signals for disconnects, bounded English abusive-phrase matches, and elevated death counts. Every signal stores the observed fact, interpretation, caveat, confidence, and source separately. It does not persist or publish a player guilt score.
+
+The local route intentionally does not retain the uploaded file or parser JSON. A production deployment must move this adapter into the asynchronous worker boundary rather than attempting to run a self-contained parser binary on Vercel.
+
 ## Worker flow
 
 1. The public app validates size and magic bytes, calculates SHA-256, and uploads the original to the private `evidence-private` bucket.

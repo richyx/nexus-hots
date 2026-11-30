@@ -9,6 +9,7 @@ import {
   Gauge,
   Menu,
   Network,
+  ScanSearch,
   Search,
   ShieldCheck,
   Swords,
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils";
 
 const navigation = [
   { href: "/", label: "Overview", icon: Gauge },
+  { href: "/inspect", label: "Replay inspector", icon: ScanSearch },
   { href: "/submit", label: "Submit evidence", icon: UploadCloud },
   { href: "/evidence", label: "Evidence explorer", icon: FileSearch },
   { href: "/players", label: "Observed players", icon: Users },
@@ -175,7 +177,7 @@ export function AppShell({
 
         <div className="hidden items-center gap-2 text-sm text-zinc-500 lg:flex">
           <Search className="size-4" aria-hidden="true" />
-          Community evidence repository
+          Replay inspection and evidence review
         </div>
 
         <div className="flex items-center gap-2">
@@ -183,14 +185,14 @@ export function AppShell({
             Research preview
           </span>
           <Link
-            href="/submit"
+            href="/inspect"
             className={cn(
               buttonVariants(),
               "bg-cyan-300 text-[#061014] hover:bg-cyan-200",
             )}
           >
-            <UploadCloud className="size-4" />
-            Submit
+            <ScanSearch className="size-4" />
+            Inspect replay
           </Link>
         </div>
       </header>

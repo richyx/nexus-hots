@@ -1,7 +1,7 @@
 {
   "name": "nexus-hots",
   "version": "0.1.0",
-  "description": "Private-by-default evidence repository for Heroes of the Storm integrity research.",
+  "description": "Replay-first inspector and private evidence repository for Heroes of the Storm integrity research.",
   "private": true,
   "type": "module",
   "repository": {

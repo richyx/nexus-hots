@@ -27,6 +27,7 @@ The browser renders the Next.js client UI and is always untrusted. It:
 - Uses upload progress events to display actual bytes transferred.
 - Sends a final attachment manifest to `/api/submissions`.
 - Uses the Supabase browser client only for email OTP/magic-link sign-in.
+- Can send one replay to the local `/api/inspect` prototype and render its ephemeral, reviewer-ready report without publishing it.
 
 Browser checks improve feedback and reduce accidental invalid uploads. They do not establish file integrity because a caller can bypass or modify client code.
 
@@ -37,6 +38,7 @@ Server Components read repository data with the authenticated user's Supabase se
 - `/api/uploads/authorize` validates metadata, applies a rate limit, classifies submitted header bytes, checks finalized evidence for a duplicate checksum, creates an upload session, and issues a signed upload URL.
 - `/api/submissions` validates the complete payload, applies a rate limit, verifies active upload-session metadata and Storage object existence, and invokes the finalization RPC.
 - `/api/replays/callback` authenticates a worker result with a bearer secret, validates its bounded schema, compares a successful worker checksum with the evidence checksum, updates parser/match metadata, and writes an audit event.
+- `/api/inspect` is a local vertical prototype. It validates one replay, writes it to a mode-`0600` temporary directory, launches a configured HeroesDecode binary with fixed arguments and a timeout, normalizes bounded JSON into factual player/signal cards, and deletes the directory.
 - `/auth/callback` exchanges a Supabase Auth code for a cookie-backed session and restricts the `next` redirect to a local absolute path.
 - `src/proxy.ts` refreshes Auth state and requires a user session on reviewer routes when demo mode is disabled.
 
@@ -115,6 +117,14 @@ Missing orchestration remains a material boundary:
 A production worker deployment must run as an unprivileged user in a read-only container with no outbound network, a temporary writable volume, seccomp/AppArmor, platform-enforced limits, and durable retry handling. Python resource limits are defense in depth, not a complete sandbox.
 
 The worker must never turn extracted metadata or a future parser heuristic into a finding. Its output is derived evidence for human review.
+
+### Local Replay Inspector adapter
+
+The Inspector demonstrates the shortest useful workflow: upload one replay, choose a player from the parsed roster, inspect timestamped evidence signals, and submit a private blind assessment. `HEROES_DECODE_BIN` points to the pinned self-contained HeroesDecode 1.6.0 executable. The route currently extracts roster, score-screen facts, disconnects, and typed chat. It applies bounded English phrase rules and a high-death triage heuristic while keeping observations, interpretations, and caveats separate.
+
+`reviewPriority` is a report-local triage score. It is not persisted as an account reputation score, does not aggregate across matches, and cannot trigger publication or a player list. Voice chat and fog-of-war reconstruction are explicitly unavailable. The local browser demo stores reviewer decisions only in `localStorage`; the follow-up database migration defines private report, signal, and blind-decision tables for a production worker integration.
+
+This route is not the production parser architecture. A hosted deployment must move the same normalized contract into a sandboxed queue worker with no network, strict resource controls, private object access, and build-specific regression fixtures.
 
 ## Trust boundaries
 

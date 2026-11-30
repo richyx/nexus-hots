@@ -28,6 +28,8 @@ Implemented now:
 - Fixed-window intake rate limits.
 - A standalone Python replay metadata extractor with duplicate validation, SHA-256, a resource-limited child process, and bounded factual output.
 - A bearer-authenticated callback that checks a successful worker checksum, records parser state, stores match metadata, and writes an audit event.
+- A local replay-first Inspector using HeroesDecode 1.6.0, player selection, factual signal cards, report-local review priority, and private blind demo decisions.
+- Private inspection report, player, signal, and blind-decision tables with no public-read policies.
 - Synthetic TypeScript demo data and SQL seed data.
 
 Required hardening before accepting sensitive production evidence at scale:
@@ -51,7 +53,7 @@ Turn private replays into reproducible, reviewable event data and carefully boun
 ### Replay worker boundary
 
 - Introduce a durable queue around the existing isolated processor and callback.
-- Keep the normalized Python worker contract while adding the maintained HeroesToolChest .NET parser as an isolated adapter for newer builds; retain pinned `heroprotocol` as an exact-build reference decoder and differential canary.
+- Move the implemented local HeroesDecode adapter behind the durable worker boundary; retain pinned `heroprotocol` as an exact-build reference decoder and differential canary.
 - Require a consented regression replay and explicit compatibility decision for every newly observed build. Never treat nearest-protocol fallback as exact support.
 - Give the worker least-privilege access to one requested object at a time.
 - Rotate the existing callback bearer secret or replace it with workload identity; do not reuse the service-role key in an exposed worker.

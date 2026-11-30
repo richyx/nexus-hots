@@ -45,10 +45,10 @@ const principles = [
 ];
 
 const workflow = [
-  ["01", "Collect", "A contributor supplies context, factual observations, interpretations, and original evidence."],
-  ["02", "Validate", "File signatures, size limits, checksums, duplicate files, and match references are checked."],
-  ["03", "Structure", "Submissions link to deduplicated matches and exact observed identifiers without identity inference."],
-  ["04", "Review", "Future independent review can test claims, document alternatives, and record corrections."],
+  ["01", "Inspect", "A replay is parsed into bounded match facts, typed chat, disconnects, and score-screen context."],
+  ["02", "Separate", "Every signal keeps its observed fact, interpretation, confidence, and caveat distinct."],
+  ["03", "Review", "An independent reviewer records a private assessment without seeing other reviewers’ votes."],
+  ["04", "Escalate carefully", "Only governed follow-up can compare reviews, request more evidence, or correct a record."],
 ];
 
 export default function MethodologyPage() {
@@ -61,12 +61,12 @@ export default function MethodologyPage() {
           description="Nexus is infrastructure for community research into recurring gameplay-integrity and matchmaking issues—not a punishment system or public accusation platform."
           actions={
             <Link
-              href="/submit"
+              href="/inspect"
               className={buttonVariants({
                 className: "bg-cyan-300 text-[#061014] hover:bg-cyan-200",
               })}
             >
-              Contribute evidence
+              Inspect a replay
               <ArrowRight className="size-4" />
             </Link>
           }

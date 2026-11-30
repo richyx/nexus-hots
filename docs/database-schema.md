@@ -2,11 +2,13 @@
 
 ## Source of truth
 
-This document describes the implemented migration:
+This document describes the implemented migrations:
 
 `supabase/migrations/20261109233000_initial_schema.sql`
 
-The migration enables `pgcrypto`, creates eleven public tables, enables RLS on all eleven, creates a private Storage bucket and reviewer read policy, and defines three `security definer` functions.
+`supabase/migrations/20261130234500_inspection_reports.sql`
+
+Together they enable `pgcrypto`, create the evidence repository and private replay-inspection records, enable RLS, create a private Storage bucket and reviewer read policy, and define reviewer authorization helpers.
 
 Application-level validation in TypeScript is stricter in some places than the database. For example, the API requires at least one category and narrative length minimums, while the database category constraint only limits allowed values. The database should remain the final integrity boundary for invariants that must hold outside this application.
 
@@ -19,6 +21,10 @@ Application-level validation in TypeScript is stricter in some places than the d
 - An `upload_session` authorizes one expected private object before finalization.
 - An `audit_event` records an action against a UUID target.
 - A `public_rate_limits` row stores one fixed-window counter.
+- An `inspection_report` records parser provenance and analysis coverage for one replay.
+- An `inspection_player` stores factual per-match context, never a durable reputation score.
+- An `inspection_signal` separates an observed fact from a heuristic interpretation and caveat.
+- A `review_decision` records one blind reviewer assessment for one report/player pair.
 
 No table establishes a real-world identity. `observed_players` stores displayed game identifiers only.
 
@@ -228,6 +234,17 @@ Fixed-window counters used only through a restricted RPC.
 
 No retention or cleanup job is included.
 
+### Private replay inspection
+
+The follow-up migration adds `inspection_reports`, `inspection_players`, `inspection_signals`, and `review_decisions`.
+
+- Reports retain source checksum, parser/build provenance, exact-protocol status, coverage, and limitations.
+- Players are scoped to one report. `review_priority` is bounded from 0–100 and is explicitly a triage value, not a guilt or reputation score.
+- Signals store type, severity, confidence, timestamp, observed fact, interpretation, caveat, and parser source separately.
+- Decisions use `benign`, `concerning`, `inconclusive`, or `needs_more_evidence`. One reviewer can submit one append-only decision per report/player pair.
+- Reviewers can read reports, players, and signals. They can read only their own decision; administrators can read all decisions for later adjudication.
+- No inspection table has a public-read policy or publication trigger.
+
 ## Indexes and uniqueness
 
 PostgreSQL automatically backs primary keys and declared unique constraints with indexes. Constraint-backed indexes include:
@@ -283,6 +300,10 @@ RLS is enabled on every public table:
 - `upload_sessions`
 - `audit_events`
 - `public_rate_limits`
+- `inspection_reports`
+- `inspection_players`
+- `inspection_signals`
+- `review_decisions`
 
 ### Policies
 
@@ -506,7 +527,7 @@ The bundled TypeScript demo dataset is similar but not identical to the SQL seed
 
 ## Known schema limitations
 
-- No review assignments, reviewer decisions, agreement records, findings, corrections, appeals, publication approvals, or data-subject requests.
+- Blind decisions exist, but there are no review assignments, adjudication/consensus records, findings, corrections, appeals, publication approvals, or data-subject requests.
 - No automatic audit trigger for updates.
 - No automatic expiration cleanup for upload sessions, rate-limit rows, or abandoned objects.
 - No object retention lock, versioning, malware scan, or post-upload checksum verification.

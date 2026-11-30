@@ -8,7 +8,6 @@ import {
   ScrollText,
   ShieldAlert,
   Swords,
-  UploadCloud,
   Users,
 } from "lucide-react";
 
@@ -43,15 +42,15 @@ export default async function Home() {
           description="Nexus preserves and organizes gameplay-integrity evidence so recurring patterns can be researched without turning allegations into verdicts."
           actions={
             <Link
-              href="/submit"
+              href="/inspect"
               className={buttonVariants({
                 size: "lg",
                 className:
                   "bg-cyan-300 text-[#061014] shadow-[0_0_32px_-14px_rgba(34,211,238,.9)] hover:bg-cyan-200",
               })}
             >
-              <UploadCloud className="size-4" />
-              Submit evidence
+              <ScanSearch className="size-4" />
+              Inspect a replay
             </Link>
           }
         />

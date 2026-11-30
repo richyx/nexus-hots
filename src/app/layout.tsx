@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s | NEXUS",
   },
   description:
-    "A community-driven Heroes of the Storm evidence repository focused on credible collection, preservation, and review.",
+    "A replay-first Heroes of the Storm inspector and evidence repository focused on credible, human-reviewed signals.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

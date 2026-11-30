@@ -10,11 +10,12 @@ It is not a blacklist, guilt-scoring system, mass-reporting tool, or automated e
 
 ## Status
 
-The MVP runs locally in demo mode without external services. Supabase-backed uploads and persistence are implemented but require your own project credentials and migration. No production deployment is included.
+The MVP runs locally in demo mode without external services. The replay-first Inspector has a synthetic report at `/inspect?demo=1`; real local replay inspection requires the pinned HeroesDecode executable. Supabase-backed evidence uploads and persistence require your own project credentials and migrations. No production deployment is included.
 
 ## What works
 
 - Responsive dark dashboard with evidence, region, and activity summaries
+- Replay-first inspection with player selection, objective signal cards, typed-chat/disconnect/death indicators, and private blind reviewer decisions
 - Structured public submission form
 - StormReplay, PNG, JPEG, MP4, and WebM upload validation
 - SHA-256 checksums, duplicate-file detection, and upload progress
@@ -24,6 +25,7 @@ The MVP runs locally in demo mode without external services. Supabase-backed upl
 - Reviewer authentication and Row Level Security
 - Audit events, rate limiting, and synthetic demo records
 - Isolated Python replay metadata worker with bounded output and failure states
+- Optional HeroesDecode 1.6.0 local adapter for newer replay builds
 
 ## Evidence model
 
@@ -42,6 +44,7 @@ The MVP collects the first two. It does not publish findings or infer guilt from
 - Supabase PostgreSQL, Auth, and private Storage
 - Zod, React Hook Form, Recharts
 - Python 3.11 with pinned Blizzard `heroprotocol`
+- HeroesToolChest HeroesDecode 1.6.0 for the local inspection prototype
 - Vercel-compatible web application
 
 ## Quick start
@@ -59,6 +62,8 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000).
 
 Demo mode is enabled by default. It uses clearly labeled synthetic records and stores demo submissions in browser `localStorage`.
+
+Open [http://localhost:3000/inspect?demo=1](http://localhost:3000/inspect?demo=1) for the synthetic replay-inspection workflow.
 
 ## Supabase setup
 
@@ -111,6 +116,14 @@ The pinned decoder supports exact protocols through build [`96477`](https://gith
 
 Queue consumption and private-object download are intentionally left outside the Vercel app. See [Replay Processing](docs/replay-processing.md).
 
+For the local vertical prototype, download the pinned self-contained [HeroesDecode v1.6.0](https://github.com/HeroesToolChest/HeroesDecode/releases/tag/v1.6.0) binary for your platform and set:
+
+```dotenv
+HEROES_DECODE_BIN=/absolute/path/to/HeroesDecode
+```
+
+Then `POST /api/inspect` and the Replay Inspector can parse a temporary upload into a private, ephemeral report. The route validates size and MPQ signature, uses fixed subprocess arguments and a timeout, bounds parser output, and deletes its temporary directory. It is a local prototype boundary, not a Vercel production architecture.
+
 ## Verification
 
 ```bash
@@ -144,6 +157,8 @@ The Python worker must run separately in a hardened, network-restricted environm
 ## Known limitations
 
 - Current live HotS replay builds are not yet supported by the pinned parser.
+- The local HeroesDecode adapter has not been fixture-certified against every live regional build.
+- Hosted inspection requires a dedicated sandboxed worker; Vercel should not execute the parser binary.
 - Replay queue orchestration and post-upload verification are not automated.
 - Reviewer assignment, independent findings, corrections, and appeals are future work.
 - There is no public evidence archive or individual-player publication workflow.
